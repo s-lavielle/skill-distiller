@@ -110,8 +110,9 @@ docker pull ghcr.io/s-lavielle/skill-distiller:latest
 
 **Modèle compose — conteneur longue durée** : le service reste en vie, la
 CLI s'exécute par `exec` sans recréer de conteneur à chaque commande. Le
-projet cible est monté en `/work`, répertoire de travail du conteneur
-( donc la racine attendue par la CLI) :
+checkout de skill-distiller (le catalogue central des lots) est monté en
+`/work`, répertoire de travail du conteneur — donc la racine attendue par
+la CLI :
 
 ```
 docker compose up -d
@@ -120,12 +121,8 @@ docker compose exec skill-distiller skill-distiller check <sujet>
 docker compose down
 ```
 
-Le projet cible se précise avec la variable `TARGET_PROJECT` (défaut : le
-répertoire courant) :
-
-```
-TARGET_PROJECT=/chemin/vers/projet-cible docker compose up -d
-```
+Pour monter un autre projet cible à la place, voir
+[`docs/cli.md`](docs/cli.md#quel-r%C3%A9pertoire-est-mont%C3%A9).
 
 **Usage ponctuel** (sans compose) : un conteneur par commande, détruit à
 la fin :
@@ -198,9 +195,9 @@ rien stocker chez lui**.
   }
   ```
 
-  Le service partage `/work` (le projet cible, même variable
-  `TARGET_PROJECT`) : ce que l'agent rend par le MCP est rangé chez
-  skill-distiller, dans le lot.
+  Le service partage `/work` (le projet cible) avec le reste du compose :
+  ce que l'agent rend par le MCP est rangé chez skill-distiller, dans le
+  lot.
 
 ### Ce que le client voit
 

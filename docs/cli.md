@@ -55,6 +55,27 @@ docker compose exec skill-distiller skill-distiller <commande> <sujet>
 docker run --rm -v <projet-cible>:/work skill-distiller <commande> <sujet>
 ```
 
+### Quel répertoire est monté ?
+
+Par défaut, le compose monte son **propre checkout de skill-distiller**
+en `/work` : c'est l'usage nominal — le catalogue central des lots
+(`threads/<sujet>/`) vit à cette racine.
+
+Pour travailler sur **un autre projet cible** (son propre `threads/`),
+deux voies :
+
+- la variable `TARGET_PROJECT`, lue par le compose :
+
+  ```
+  TARGET_PROJECT=/chemin/vers/projet-cible docker compose up -d
+  ```
+
+  Non définie, elle laisse le montage par défaut ; un chemin relatif est
+  résolu par rapport au répertoire du fichier compose, pas au répertoire
+  courant du shell ;
+- l'usage ponctuel `docker run -v …` ci-dessus, qui monte le répertoire
+  de son choix sans rien configurer.
+
 ## Tests
 
 Les tests de la CLI se lancent avec :
