@@ -50,7 +50,11 @@ tout le lot **sans rien stocker chez lui**.
      `diff` (réintégration), `new` (ossature du skill final) ;
    - les contenus : `state` (où en est le lot — ou le catalogue des
      lots, sans sujet), `read` (récupérer un artefact ou une source),
-     `write` (**rendre un résultat**).
+     `write` (**rendre un résultat**) ;
+   - le skill produit : dès que le skill final est rempli, il est servi
+     comme ressource (`skill://skill-distiller/<sujet>/SKILL.md`,
+     dernière version) — le lot se consulte, se rend, et se distribue
+     par le MCP.
    Pour `write`, l'agent donne l'étiquette du résultat — `fiche`,
    `synthese-brute`, `reconciliation`, `synthese-reconciliee`,
    `amendements`, `skill-final`, `source:<id>/<fichier>`,

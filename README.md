@@ -211,7 +211,13 @@ facettes du produit par le même connecteur :
 - **skill** : `SKILL.md` + `templates/` servis au format Agent Skills
   (extension MCP Skills, `skill://skill-distiller/…`), avec leurs
   digests SHA-256 — le workflow est distribué par l'outil lui-même,
-  versionné avec lui.
+  versionné avec lui ;
+- **skills produits** : le `05-skill-final.md` de chaque lot rempli est
+  servi comme skill (`skill://skill-distiller/<sujet>/SKILL.md`, digest
+  et front-matter `name`/`description`), dernière version par défaut —
+  le détenteur distribue les skills distillés, pas seulement son
+  workflow. Un 05 encore au gabarit n'est pas servi ; les versions de
+  réintégration restent lisibles dans le lot ;
 
 Pour `write`, l'agent ne choisit pas de chemin : il **étiquette** son
 résultat, et c'est skill-distiller qui le range au bon endroit du lot —
