@@ -205,7 +205,7 @@ _COMMON_PROPERTIES = {
 }
 
 
-def _tool(name, description, extra=None):
+def _tool(name, description, extra=None, required=("sujet",)):
     properties = dict(_COMMON_PROPERTIES)
     if extra:
         properties.update(extra)
@@ -215,7 +215,7 @@ def _tool(name, description, extra=None):
         "inputSchema": {
             "type": "object",
             "properties": properties,
-            "required": ["sujet"],
+            "required": list(required),
         },
     }
 
@@ -251,7 +251,10 @@ TOOLS = [
     _tool(
         "skill_distiller_state",
         "Inventaire du lot : artefacts présents ou absents, sources figées, cycles de "
-        "réintégration. À appeler en début de reprise pour savoir où en est le travail.",
+        "réintégration. À appeler en début de reprise pour savoir où en est le travail. "
+        "Sans sujet : liste les lots de la racine (avancement par étape, sources figées, "
+        "cycles) — pour naviguer sans connaître les noms d'avance.",
+        required=(),
     ),
     _tool(
         "skill_distiller_read",
@@ -345,6 +348,15 @@ ARTIFACT_REFS = {
     "skill-final": "05-skill-final.md",
 }
 
+# Gabarits pré-remplis par `init` (cf. TEMPLATE_FILES dans bin/skill-distiller) :
+# un artefact identique à son gabarit existe, mais son étape n'est pas faite.
+ARTIFACT_TEMPLATES = {
+    "00-fiche-sources.yaml": "fiche-sources.yaml",
+    "02-reconciliation.md": "reconciliation.md",
+    "04-amendements.md": "amendements.md",
+    "05-skill-final.md": "skill-final.md",
+}
+
 CYCLE_REFS = {
     "etat-des-sources": "01-etat-des-sources.md",
     "synthese-nouveautes": "02-synthese-nouveautes.md",
@@ -387,12 +399,8 @@ def resolve_ref(ref):
     return None
 
 
-def _lot_root(args):
-    """Racine du lot (project/dir/sujet) validée ; (racine, None) ou (None, erreur)."""
-    sujet = args.get("sujet")
-    if not isinstance(sujet, str) or not SUJET_RE.match(sujet):
-        return None, _tool_error(f"paramètre « sujet » invalide : {sujet!r} "
-                                 "(attendu : slug, ex. mon-sujet)")
+def _lots_base(args):
+    """Racine des lots (project/dir) validée ; (racine, None) ou (None, erreur)."""
     dir_arg = args.get("dir", "threads")
     if not isinstance(dir_arg, str) or not DIR_RE.match(dir_arg):
         return None, _tool_error(f"paramètre « dir » invalide : {dir_arg!r} "
@@ -403,7 +411,19 @@ def _lot_root(args):
     project_path = Path(project)
     if not project_path.is_dir():
         return None, _tool_error(f"projet cible introuvable : {project}")
-    lot_root = project_path / dir_arg / sujet
+    return (project_path / dir_arg, None)
+
+
+def _lot_root(args):
+    """Racine du lot (project/dir/sujet) validée ; (racine, None) ou (None, erreur)."""
+    sujet = args.get("sujet")
+    if not isinstance(sujet, str) or not SUJET_RE.match(sujet):
+        return None, _tool_error(f"paramètre « sujet » invalide : {sujet!r} "
+                                 "(attendu : slug, ex. mon-sujet)")
+    lots_root, error = _lots_base(args)
+    if error:
+        return None, error
+    lot_root = lots_root / sujet
     if not lot_root.is_dir():
         return None, _tool_error(f"lot introuvable : {lot_root} — "
                                  "lancer d'abord skill_distiller_init")
@@ -427,6 +447,9 @@ def run_lot_tool(name, args):
     """state / read / write : le contenu du lot, entièrement par MCP."""
     if not isinstance(args, dict):
         return _tool_error("arguments invalides : objet attendu")
+    # state sans sujet : la navigation dans le catalogue, pas le détail d'un lot.
+    if name == "skill_distiller_state" and not args.get("sujet"):
+        return _lots_inventory(args)
     lot_root, error = _lot_root(args)
     if error:
         return error
@@ -466,7 +489,8 @@ def _lot_state_text(lot_root):
     for ref, rel in ARTIFACT_REFS.items():
         path = lot_root / rel
         if path.is_file():
-            lines.append(f"  ✓ {rel} ({ref}, {path.stat().st_size} o)")
+            gabarit = ", gabarit" if not _artifact_filled(lot_root, rel) else ""
+            lines.append(f"  ✓ {rel} ({ref}, {path.stat().st_size} o{gabarit})")
         else:
             lines.append(f"  ✗ {rel} ({ref}, absent)")
     for base, label in (("sources", "Sources figées"),
@@ -480,6 +504,56 @@ def _lot_state_text(lot_root):
                 entries.append(f"{child.name} ({count} fichier(s))")
         lines.append(f"{label} : " + (", ".join(entries) if entries else "—"))
     return "\n".join(lines)
+
+
+def _count_dirs(directory):
+    """Nombre de sous-répertoires ; 0 si le répertoire n'existe pas."""
+    if not directory.is_dir():
+        return 0
+    return sum(1 for child in directory.iterdir() if child.is_dir())
+
+
+def _artifact_filled(lot, rel):
+    """Un artefact est « rempli » s'il existe et n'est plus son gabarit.
+
+    `init` pré-remplit les artefacts depuis templates/ : la présence du
+    fichier ne dit pas que l'étape est faite. Pas de gabarit (étapes 01 et
+    03) : le fichier écrit est le travail.
+    """
+    path = lot / rel
+    if not path.is_file():
+        return False
+    template = ARTIFACT_TEMPLATES.get(rel)
+    if template is None or not (TEMPLATES_DIR / template).is_file():
+        return True
+    text = path.read_text(encoding="utf-8", errors="replace")
+    gabarit = (TEMPLATES_DIR / template).read_text(encoding="utf-8")
+    return text != gabarit.replace("<sujet>", lot.name)
+
+
+def _lots_inventory(args):
+    """Liste les lots de la racine : avancement par étape, sources figées,
+    cycles — pour naviguer dans le catalogue sans connaître les noms."""
+    lots_root, error = _lots_base(args)
+    if error:
+        return error
+    lots = []
+    if lots_root.is_dir():
+        lots = [child for child in sorted(lots_root.iterdir())
+                if child.is_dir() and not child.name.startswith(".")]
+    if not lots:
+        return _tool_ok(f"Aucun lot dans {lots_root} — "
+                        "lancer skill_distiller_init pour en ouvrir un.")
+    lines = [f"Lots de {lots_root} ({len(lots)}) :"]
+    for lot in lots:
+        steps = " ".join(
+            f"{rel[:2]}{'✓' if _artifact_filled(lot, rel) else '✗'}"
+            for rel in ARTIFACT_REFS.values())
+        lines.append(
+            f"  {lot.name} : {steps} — "
+            f"sources figées : {_count_dirs(lot / 'sources')}, "
+            f"cycles : {_count_dirs(lot / 'reintegrations')}")
+    return _tool_ok("\n".join(lines))
 
 
 def _tool_ok(text):

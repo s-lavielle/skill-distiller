@@ -186,6 +186,9 @@ class McpStdioTestCase(unittest.TestCase):
             "skill_distiller_write"})
         for tool in tools.values():
             self.assertIn("sujet", tool["inputSchema"]["properties"])
+        # La navigation est ouverte : state se passe de sujet.
+        self.assertEqual(
+            tools["skill_distiller_state"]["inputSchema"]["required"], [])
 
     def test_tools_call_init_puis_check_sur_le_projet_cible(self):
         result = self.call_tool(
@@ -252,6 +255,38 @@ class McpStdioTestCase(unittest.TestCase):
         self.assertIn("00-fiche-sources.yaml (fiche", text)
         self.assertIn("01-synthese-brute.md (synthese-brute, absent)", text)
         self.assertIn("Sources figées : —", text)
+        # init pré-remplit les artefacts : un gabarit reste marqué comme tel,
+        # la présence du fichier ne dit pas que l'étape est faite.
+        self.assertIn("04-amendements.md (amendements", text)
+        self.assertIn("gabarit", text)
+
+    def test_lot_state_sans_sujet_liste_le_catalogue(self):
+        """Navigation : sans sujet, state liste les lots du catalogue — un agent
+        découvre les lots sans en connaître les noms (état du détenteur opaque
+        dès qu'il y a plusieurs lots, constaté le 2026-12-04)."""
+        self.init_lot("lot-a")
+        self.init_lot("lot-b")
+        self.lot_write("fiche", FICHE, sujet="lot-b")
+        result = self.call_tool(
+            "skill_distiller_state", {"project": str(self.dir)})
+        self.assertFalse(result["isError"])
+        text = result["content"][0]["text"]
+        self.assertIn("Lots de", text)
+        self.assertIn("(2)", text)
+        self.assertIn("lot-a : 00✗ 01✗ 02✗ 03✗ 04✗ 05✗", text)
+        self.assertIn(
+            "lot-b : 00✓ 01✗ 02✗ 03✗ 04✗ 05✗ — sources figées : 0, cycles : 0",
+            text)
+        # Avec sujet : le détail du lot reste servie.
+        result = self.call_tool(
+            "skill_distiller_state", {"sujet": "lot-a", "project": str(self.dir)})
+        self.assertIn("Artefacts :", result["content"][0]["text"])
+
+    def test_lot_state_sans_sujet_sur_catalogue_vide(self):
+        result = self.call_tool(
+            "skill_distiller_state", {"project": str(self.dir)})
+        self.assertFalse(result["isError"])
+        self.assertIn("Aucun lot", result["content"][0]["text"])
 
     def test_lot_refuse_references_inconnues_et_echappements(self):
         self.init_lot()
@@ -489,6 +524,10 @@ class RangementTestCase(unittest.TestCase):
             "amendements": cli.FILES["amendements"],
             "skill-final": cli.FILES["final"],
         })
+        # La détection « rempli vs gabarit » suit les gabarits de `init`.
+        self.assertEqual(
+            mcp_server.ARTIFACT_TEMPLATES,
+            {dest: template for template, dest in cli.TEMPLATE_FILES})
 
 
 if __name__ == "__main__":
