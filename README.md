@@ -81,8 +81,8 @@ skill-distiller/
 ```
 
 **Hors versionné** (conservé sur disque, jamais commité) : `tmp/` (fichiers
-d'échange), `.idea/`, `threads/` (lots de distillation) et `agent/`
-(contexte et knowledge de l'agent).
+d'échange), `.idea/`, `threads/` (catalogue central des lots de
+distillation) et `agent/` (contexte et knowledge de l'agent).
 
 ## Installation
 

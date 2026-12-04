@@ -67,12 +67,16 @@ tout le lot **sans rien stocker chez lui**.
    les artefacts sont alors lus et écrits en fichiers locaux
    (`threads/<sujet>/`), selon les noms de `00-` à `05-`.
 
-Quelle que soit la voie, le lot vit chez skill-distiller (projet cible) :
-jamais dans le dépôt de skill-distiller lui-même.
+Quelle que soit la voie, le lot vit chez skill-distiller : dans son
+**catalogue central** de lots (`threads/` de la racine de skill-distiller,
+gitignoré), partagé par toutes les sessions — jamais chez l'agent,
+jamais versionné.
 
 ## Artefacts
 
-Répertoire de travail : `threads/<sujet>/`, à la racine du projet cible.
+Répertoire de travail : `threads/<sujet>/`, à la racine du catalogue —
+le catalogue central du détenteur (skill-distiller), monté comme projet
+cible par chaque session.
 
 - **Nom par défaut** : `threads/` — le « fil de travail » : chaque
   artefact est le produit d'une étape du workflow, numéroté dans l'ordre.
