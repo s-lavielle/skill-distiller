@@ -25,5 +25,6 @@ description: <Ce que fait le skill et quand l'utiliser — une ou deux phrases.>
 
 ## Note de sources
 
-Ce skill s'inspire de : <sources d'inspiration, avec leurs références>.
+Ce skill s'inspire de : <sources d'inspiration, avec leurs références —
+URL quand la source est consultable en ligne>.
 À conserver pour l'entretien futur du skill.

@@ -38,6 +38,10 @@ Le skill final les fusionne — sans jamais mélanger les deux en silence.
   jargon étranger non traduit.
 - **Justifier** chaque règle non évidente : le pourquoi, pas seulement le
   quoi.
+- **Liens sources** : toute source consultable sur le web est citée avec
+  son **lien** — nommer une bibliothèque de skills ou une documentation,
+  c'est donner l'URL qui y mène. Vaut pour la fiche, les propositions de
+  candidats et la note de sources du skill final.
 
 ## Exécution et contenus
 
@@ -114,14 +118,14 @@ Quand les sources ne sont pas déjà choisies, les chercher d'abord :
 `skill_distiller_sources` (registre de découverte, `--theme` pour un
 thème) donne les dépôts de skills répertoriés, leur portée et leur état
 de vérification ; une recherche web complète le registre au besoin.
-Présenter les candidats à l'utilisateur avec ce que chacun apporte, et
-ne retenir qu'après son accord.
+Présenter les candidats à l'utilisateur avec ce que chacun apporte **et
+son lien quand il existe**, et ne retenir qu'après son accord.
 
 Une entrée par source (modèle : `templates/fiche-sources.yaml`) :
 
 ```yaml
 sources:
-  - ref: <URL ou chemin>
+  - ref: <URL de la source — ou chemin si locale>
     langue: <langue de la source>
     snapshot: sources/<id>/   # copie figée (étape 1)
     date_fige: <AAAA-MM-JJ>
@@ -213,8 +217,9 @@ partir de la synthèse amendée :
 - chaque règle **justifiée** quand elle n'est pas évidente ;
 - vocabulaire de la langue cible ; un terme technique utile est **défini**
   à sa première occurrence — ne pas laisser de jargon étranger non traduit ;
-- une note de fin nomme les **sources d'inspiration**, pour l'entretien
-  futur du skill.
+- une note de fin nomme les **sources d'inspiration**, avec leur lien
+  quand elles sont consultables sur le web, pour l'entretien futur du
+  skill.
 
 Le dépôt du résultat et **son installation sont une décision distincte**,
 à prendre avec l'utilisateur.
