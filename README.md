@@ -106,18 +106,19 @@ Aucune dépendance : ni OpenCode, ni boilersuit — le format cible est le
 
 ### CLI
 
-Quatre commandes de workflow, **Python 3 (≥ 3.9) sans dépendance**
-(bibliothèque standard seule), à lancer **depuis la racine du projet
-cible** :
+Quatre commandes de workflow et une commande de découverte, **Python 3
+(≥ 3.9) sans dépendance** (bibliothèque standard seule), à lancer
+**depuis la racine du projet cible** :
 
 ```
 python3 <chemin>/bin/skill-distiller init <sujet>    # [--dir <racine>]
 python3 <chemin>/bin/skill-distiller check <sujet>   # [--dir <racine>]
 python3 <chemin>/bin/skill-distiller diff <sujet>    # [--fetch]
 python3 <chemin>/bin/skill-distiller new <sujet>     # [--force]
+python3 <chemin>/bin/skill-distiller sources         # [--theme <thème>]
 ```
 
-Une cinquième commande, `mcp`, sert ces commandes, le skill et le
+Une dernière commande, `mcp`, sert ces commandes, le skill et le
 contenu des lots aux agents compatibles : voir
 [« Façade MCP »](#fa%C3%A7ade-mcp-pour-les-agents).
 
@@ -139,6 +140,11 @@ contenu des lots aux agents compatibles : voir
 - `new <sujet>` — génère l'ossature du skill final depuis la synthèse
   amendée (déroulé dérivé des points tracés, note de sources depuis la
   fiche) ; `--force` pour régénérer un `05-skill-final.md` déjà rempli.
+- `sources` — liste le registre de découverte
+  ([`src/skill-repositories.yaml`](src/skill-repositories.yaml)) : les
+  dépôts de skills existants, leur portée et leur état de vérification ;
+  `--theme` filtre par thème. Matière première de la sélection des
+  sources (étape 1).
 
 Les tests de la CLI se lancent avec `python3 -m unittest discover -s tests`.
 
@@ -202,8 +208,8 @@ agent compatible (Claude Code, VS Code, Codex…). Elle sert les trois
 facettes du produit par le même connecteur :
 
 - **outils de commande** : `skill_distiller_init`, `_check`, `_diff`,
-  `_new` — mêmes sémantiques que les commandes CLI (chaque appel exécute
-  la commande, pas de logique dupliquée) ;
+  `_new`, `_sources` — mêmes sémantiques que les commandes CLI (chaque
+  appel exécute la commande, pas de logique dupliquée) ;
 - **outils de contenu** : `skill_distiller_state` (inventaire du lot —
   ou du catalogue de lots, sans sujet), `_read` (récupérer un artefact ou
   une source), `_write` (**rendre un résultat**) — le lot se consulte et

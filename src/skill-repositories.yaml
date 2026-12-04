@@ -1,10 +1,10 @@
 # Repositories de skills connus — registre de découverte.
 #
 # Liste de dépôts qui hébergent des collections de skills, tenue comme
-# source de découverte et future source d'import pour alimenter la
-# distillation de nouveaux skills. Aucune fonctionnalité ne consomme ce
-# fichier pour l'instant : c'est un registre de référence, en attente
-# d'usage futur.
+# source de découverte pour alimenter la distillation de nouveaux skills.
+# Consommé par `skill-distiller sources` (et l'outil MCP
+# `skill_distiller_sources`) : matière première de la sélection des
+# sources, étape 1 du workflow (SKILL.md).
 #
 # Clés d'une entrée :
 #   id           : identifiant unique de l'entrée, forme

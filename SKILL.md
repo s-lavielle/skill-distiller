@@ -106,6 +106,13 @@ Le document de synthèse qui alimente l'étape 4 est `01-synthese-brute.md`
 
 ## Étape 1 — Fiche de sources
 
+Quand les sources ne sont pas déjà choisies, les chercher d'abord :
+`skill_distiller_sources` (registre de découverte, `--theme` pour un
+thème) donne les dépôts de skills répertoriés, leur portée et leur état
+de vérification ; une recherche web complète le registre au besoin.
+Présenter les candidats à l'utilisateur avec ce que chacun apporte, et
+ne retenir qu'après son accord.
+
 Une entrée par source (modèle : `templates/fiche-sources.yaml`) :
 
 ```yaml

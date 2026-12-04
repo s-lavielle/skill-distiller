@@ -12,9 +12,11 @@ vérification, pour servir de point de départ quand il s'agira de
 **distiller de nouveaux skills** à partir de ces dépôts (le workflow est
 décrit dans [`SKILL.md`](../SKILL.md)).
 
-Aucune fonctionnalité ne consomme ce registre pour l'instant : il est
-volontairement minimal, en attente d'un usage futur (découverte,
-ingestion par la CLI).
+Le registre est consommé par la commande `skill-distiller sources`
+(`--theme` pour filtrer par thème) et par l'outil MCP
+`skill_distiller_sources` : c'est la matière première de la sélection
+des sources (étape 1 du workflow). Il reste volontairement minimal ;
+l'ingestion automatisée des dépôts reste un usage futur.
 
 ## Fichier
 
