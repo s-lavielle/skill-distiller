@@ -231,7 +231,12 @@ TOOL_COMMANDS = {
     "skill_distiller_check": ("check", []),
     "skill_distiller_diff": ("diff", ["fetch"]),
     "skill_distiller_new": ("new", ["force"]),
+    "skill_distiller_sources": ("sources", []),
 }
+
+# Outils hors lot : pas de sujet, options textuelles passées à la CLI.
+TOOL_NO_SUBJECT = {"skill_distiller_sources"}
+TOOL_TEXT_OPTIONS = {"skill_distiller_sources": ("theme",)}
 
 LOT_TOOLS = {
     "skill_distiller_state",
@@ -306,6 +311,15 @@ TOOLS = [
                          "description": "écraser un 05-skill-final.md déjà rempli (défaut : non)"}},
     ),
     _tool(
+        "skill_distiller_sources",
+        "Registre de découverte de sources : dépôts de skills existants, matière "
+        "première de l'étape 1 (fiche de sources). Filtre par thème optionnel "
+        "(équivalent de `skill-distiller sources`).",
+        extra={"theme": {"type": "string",
+                         "description": "thème de recherche (portée, nom, description)"}},
+        required=(),
+    ),
+    _tool(
         "skill_distiller_state",
         "Inventaire du lot : artefacts présents ou absents, sources figées, cycles de "
         "réintégration. À appeler en début de reprise pour savoir où en est le travail. "
@@ -342,19 +356,29 @@ def run_tool(name, args):
     if not isinstance(args, dict):
         return _tool_error("arguments invalides : objet attendu")
 
-    sujet = args.get("sujet")
-    if not isinstance(sujet, str) or not SUJET_RE.match(sujet):
-        return _tool_error(f"paramètre « sujet » invalide : {sujet!r} "
-                           "(attendu : slug, ex. mon-sujet)")
+    argv = [sys.executable, str(BIN), subcommand]
 
-    argv = [sys.executable, str(BIN), subcommand, sujet]
-
-    dir_arg = args.get("dir")
-    if dir_arg is not None:
-        if not isinstance(dir_arg, str) or not DIR_RE.match(dir_arg):
-            return _tool_error(f"paramètre « dir » invalide : {dir_arg!r} "
-                               "(attendu : un seul segment, ex. atelier)")
-        argv += ["--dir", dir_arg]
+    if name in TOOL_NO_SUBJECT:
+        for option in TOOL_TEXT_OPTIONS.get(name, ()):
+            value = args.get(option)
+            if value is None:
+                continue
+            if not isinstance(value, str):
+                return _tool_error(
+                    f"paramètre « {option} » invalide : texte attendu")
+            argv += [f"--{option}", value]
+    else:
+        sujet = args.get("sujet")
+        if not isinstance(sujet, str) or not SUJET_RE.match(sujet):
+            return _tool_error(f"paramètre « sujet » invalide : {sujet!r} "
+                               "(attendu : slug, ex. mon-sujet)")
+        argv.append(sujet)
+        dir_arg = args.get("dir")
+        if dir_arg is not None:
+            if not isinstance(dir_arg, str) or not DIR_RE.match(dir_arg):
+                return _tool_error(f"paramètre « dir » invalide : {dir_arg!r} "
+                                   "(attendu : un seul segment, ex. atelier)")
+            argv += ["--dir", dir_arg]
 
     for flag in bool_flags:
         value = args.get(flag, False)

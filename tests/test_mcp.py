@@ -184,6 +184,7 @@ class McpStdioTestCase(unittest.TestCase):
         self.assertEqual(set(tools), {
             "skill_distiller_init", "skill_distiller_check",
             "skill_distiller_diff", "skill_distiller_new",
+            "skill_distiller_sources",
             "skill_distiller_state", "skill_distiller_read",
             "skill_distiller_write"})
         for tool in tools.values():
@@ -220,6 +221,21 @@ class McpStdioTestCase(unittest.TestCase):
         response = self.client.request(
             "tools/call", {"name": "outil-inconnu", "arguments": {}})
         self.assertEqual(response["error"]["code"], -32602)
+
+    def test_sources_sert_le_registre_de_decouverte(self):
+        """La sélection des sources passe par l'outil : le registre est
+        servi aux agents, filtrable par thème (matière première de
+        l'étape 1, point à consolider clos le 2026-12-04)."""
+        result = self.call_tool("skill_distiller_sources", {})
+        self.assertFalse(result["isError"])
+        self.assertIn("ind4x-ai-agent-skills", result["content"][0]["text"])
+
+        result = self.call_tool(
+            "skill_distiller_sources", {"theme": "accessibility"})
+        self.assertFalse(result["isError"])
+        text = result["content"][0]["text"]
+        self.assertIn("hueyexe-frontend-agent-skills", text)
+        self.assertNotIn("ind4x-ai-agent-skills", text)
 
     # contenu du lot ---------------------------------------------------
 

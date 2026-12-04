@@ -603,6 +603,93 @@ def command_new(args):
     print("À compléter, puis relancer `check`.")
 
 
+# ---------------------------------------------------------------- sources
+#
+# Registre de découverte (src/skill-repositories.yaml) : la matière
+# première de l'étape 1. Comme la fiche, le format du fichier est la
+# convention — pas de YAML générique, la CLI reste sans dépendance.
+
+REPOSITORIES = ROOT / "src" / "skill-repositories.yaml"
+
+
+def _unquote(value):
+    return value.strip().strip('"').strip("'")
+
+
+def parse_repositories(text):
+    """Entrées du registre de découverte (format contrôlé du fichier).
+
+    Sous-ensemble : entrées à champs scalaires (`- id: ...`), plus la
+    liste `scope:`. Un champ absent reste absent — aucun défaut inventé.
+    """
+    entries = []
+    current, scope = None, None
+    for line in text.split("\n"):
+        if not line.strip() or line.strip().startswith("#"):
+            continue
+        m_entry = re.match(r"^  - ([A-Za-z_]+):\s*(.*)$", line)
+        if m_entry:
+            current = {m_entry.group(1): _unquote(m_entry.group(2))}
+            entries.append(current)
+            scope = None
+            continue
+        m_item = re.match(r"^      - (.*)$", line)
+        if m_item and current is not None and scope is not None:
+            scope.append(_unquote(m_item.group(1)))
+            continue
+        m_field = re.match(r"^    ([A-Za-z_]+):\s*(.*)$", line)
+        if m_field and current is not None:
+            key, value = m_field.group(1), _unquote(m_field.group(2))
+            if value == "":
+                scope = []
+                current[key] = scope
+            else:
+                scope = None
+                current[key] = value
+    return entries
+
+
+def matches_theme(entry, theme):
+    """Un thème matche la portée, l'identité ou la description (insensible
+    à la casse, en sous-chaîne)."""
+    haystacks = [entry.get("id", ""), entry.get("name", ""),
+                 entry.get("description", "")]
+    haystacks += entry.get("scope", [])
+    return any(theme in haystack.lower() for haystack in haystacks)
+
+
+def command_sources(args):
+    """Liste le registre de découverte de sources (dépôts de skills)."""
+    if not REPOSITORIES.is_file():
+        usage_error(f"registre introuvable : {REPOSITORIES}")
+    entries = parse_repositories(REPOSITORIES.read_text(encoding="utf-8"))
+    theme = (args.theme or "").strip().lower()
+    if theme:
+        entries = [entry for entry in entries if matches_theme(entry, theme)]
+    if not entries:
+        print(f"Aucune source pour « {args.theme} » — le registre est "
+              "dans src/skill-repositories.yaml.")
+        return
+    label = f" pour « {args.theme} »" if theme else ""
+    print(f"Sources connues{label} ({len(entries)}) :")
+    for entry in entries:
+        print(f"  {entry.get('id', '?')} — {entry.get('name', '?')} "
+              f"({entry.get('owner', '?')})")
+        if entry.get("url"):
+            print(f"    {entry['url']}")
+        details = []
+        if entry.get("type"):
+            details.append(f"type : {entry['type']}")
+        if entry.get("scope"):
+            details.append("portée : " + ", ".join(entry["scope"]))
+        if details:
+            print("    " + " — ".join(details))
+        if entry.get("description"):
+            print(f"    {entry['description']}")
+        if entry.get("verification"):
+            print(f"    vérification : {entry['verification']}")
+
+
 # ----------------------------------------------------------------- mcp
 
 def command_mcp(args):
@@ -645,6 +732,13 @@ def build_parser():
     p_new.add_argument("--force", action="store_true",
                        help="écraser un 05-skill-final.md déjà rempli")
 
+    p_sources = sub.add_parser(
+        "sources",
+        help="liste le registre de découverte de sources (dépôts de skills)",
+    )
+    p_sources.add_argument("--theme", default=None,
+                           help="filtre par thème (portée, nom, description)")
+
     p_mcp = sub.add_parser(
         "mcp",
         help="sert la CLI et le skill en MCP (stdio par défaut, HTTP avec --http)",
@@ -665,6 +759,8 @@ def main():
         command_diff(args)
     elif args.command == "new":
         command_new(args)
+    elif args.command == "sources":
+        command_sources(args)
     elif args.command == "mcp":
         command_mcp(args)
 

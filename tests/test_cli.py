@@ -304,6 +304,28 @@ class CliTestCase(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("non figée", r.stdout)
 
+    # sources ---------------------------------------------------------
+
+    def test_sources_liste_le_registre(self):
+        """Découverte : le registre devient utilisable — la sélection des
+        sources de l'étape 1 a besoin de matière première."""
+        r = self.run_cli("sources")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("Sources connues (", r.stdout)
+        self.assertIn("ind4x-ai-agent-skills", r.stdout)
+        self.assertIn("https://github.com/ind4x/ai-agent-skills", r.stdout)
+        self.assertIn("portée : design, ui_ux, frontend_design", r.stdout)
+
+    def test_sources_filtre_par_theme(self):
+        r = self.run_cli("sources", "--theme", "accessibility")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("hueyexe-frontend-agent-skills", r.stdout)
+        self.assertNotIn("ind4x-ai-agent-skills", r.stdout)
+
+        r = self.run_cli("sources", "--theme", "zzz-inconnu")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("Aucune source", r.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()
