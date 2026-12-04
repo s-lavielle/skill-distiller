@@ -24,7 +24,7 @@ source, soit à un choix explicite de l'utilisateur.
 Le skill produit vit : les sources sont **figées** à la distillation
 (copie conservée dans le lot), et quand elles bougent, la
 **réintégration** refait le processus sur les seuls changements —
-`skill-distiller diff` en donne l'état. Voir [`SKILL.md`](SKILL.md)
+`skill_distiller_diff` en donne l'état. Voir [`SKILL.md`](SKILL.md)
 (« Faire évoluer le skill ») et [`docs/methode.md`](docs/methode.md).
 
 ## Le workflow
@@ -41,8 +41,8 @@ répertoire surchargeable) :
 | 5 | `05-skill-final.md` | le skill rédigé, autonome et justifié |
 
 Chaque étape est validée avec l'utilisateur avant la suivante. Le détail :
-[`SKILL.md`](SKILL.md). Le déroulé pas à pas — commandes à lancer et
-interventions humaines, distillation initiale comme réintégration :
+[`SKILL.md`](SKILL.md). Le déroulé pas à pas — appels et interventions
+humaines, distillation initiale comme réintégration :
 [`docs/sequences-de-travail.md`](docs/sequences-de-travail.md).
 
 ## Contenu du dépôt
@@ -73,8 +73,10 @@ skill-distiller/
 └── docs/
     ├── methode.md             thèse → antithèse → synthèse, pourquoi
     │                          « distillation », place dans le paysage
-    ├── sequences-de-travail.md  déroulé pas à pas : commandes et
+    ├── sequences-de-travail.md  déroulé pas à pas : appels MCP et
     │                          interventions humaines (initiale, maj)
+    ├── cli.md                 la CLI directe : commandes, options,
+    │                          tests (voie de repli hors agent)
     ├── etat-de-l-art.md       SkillFusion, Skill-Synthesizer, SkillGen,
     │                          Frankenstein, AutoSkill, survey 2608.29596
     └── skill-repositories.md  documentation du registre de sources
@@ -84,80 +86,18 @@ skill-distiller/
 d'échange), `.idea/`, `threads/` (catalogue central des lots de
 distillation) et `agent/` (contexte et knowledge de l'agent).
 
-## Installation
+## Utilisation nominale — conteneurisation Docker
 
-Aucune dépendance : ni OpenCode, ni boilersuit — le format cible est le
-**SKILL.md standard multi-agents**.
-
-1. Récupérer le dépôt :
-
-   ```
-   git clone git@github.com:s-lavielle/skill-distiller.git
-   ```
-
-2. Utiliser le skill : installer `SKILL.md` (et ses `templates/`) dans le
-   répertoire de skills de votre agent, ou le lire comme procédure et le
-   faire suivre par l'agent de votre choix.
-
-3. Greffer les conventions du projet cible :
-   [`conventions/exemple-projet.md`](conventions/exemple-projet.md) —
-   langue, ton, répertoire de travail, traçabilité, structure du skill
-   final.
-
-### CLI
-
-Quatre commandes de workflow et une commande de découverte, **Python 3
-(≥ 3.9) sans dépendance** (bibliothèque standard seule), à lancer
-**depuis la racine du projet cible** :
-
-```
-python3 <chemin>/bin/skill-distiller init <sujet>    # [--dir <racine>]
-python3 <chemin>/bin/skill-distiller check <sujet>   # [--dir <racine>]
-python3 <chemin>/bin/skill-distiller diff <sujet>    # [--fetch]
-python3 <chemin>/bin/skill-distiller new <sujet>     # [--force]
-python3 <chemin>/bin/skill-distiller sources         # [--theme <thème>]
-```
-
-Une dernière commande, `mcp`, sert ces commandes, le skill et le
-contenu des lots aux agents compatibles : voir
-[« Façade MCP »](#fa%C3%A7ade-mcp-pour-les-agents).
-
-(Le script porte un shebang : `./bin/skill-distiller …` marche aussi.)
-
-- `init <sujet>` — crée `threads/<sujet>/` (racine surchargeable par
-  `--dir`, ex. `--dir atelier`), pré-remplit les artefacts depuis
-  `templates/`, crée le répertoire `sources/` des copies figées et ajoute
-  la racine au `.gitignore` du projet cible ;
-- `check <sujet>` — vérifie la traçabilité : étapes complètes (00/01/04/05,
-  plus 02/03 si plusieurs sources), chaque point de la synthèse tracé à
-  une source, amendements cohérents (cible/contenu/conséquence), skill
-  final rempli — code de sortie non nul si erreur ;
-- `diff <sujet>` — compare les sources figées (`sources/<id>/`) aux
-  sources actuelles (ref locale, ou `sources-actuelles/<id>/` après
-  rafraîchissement manuel, ou URL avec `--fetch`) et produit
-  `reintegrations/<date>/01-etat-des-sources.md` avec les diffs : c'est la
-  première étape de la réintégration ;
-- `new <sujet>` — génère l'ossature du skill final depuis la synthèse
-  amendée (déroulé dérivé des points tracés, note de sources depuis la
-  fiche) ; `--force` pour régénérer un `05-skill-final.md` déjà rempli.
-- `sources` — liste le registre de découverte
-  ([`src/skill-repositories.yaml`](src/skill-repositories.yaml)) : les
-  dépôts de skills existants, leur portée et leur état de vérification ;
-  `--theme` filtre par thème. Matière première de la sélection des
-  sources (étape 1).
-
-Les tests de la CLI se lancent avec `python3 -m unittest discover -s tests`.
-
-### Conteneurisation
-
-Un `Dockerfile` et un `docker-compose.yml` permettent d'exécuter la CLI
-sans installer Python sur l'hôte. L'image embarque **Python 3, git et
-curl** (git pour les opérations sur le projet cible monté, curl pour le
-diagnostic réseau de `diff --fetch`).
+L'usage nominal de l'outil passe par Docker : une image autonome
+(**Python 3, git et curl** — git pour les opérations sur le projet cible
+monté, curl pour le diagnostic réseau de `diff --fetch`) qui porte la CLI
+et la façade MCP, sans rien installer sur l'hôte.
 
 Construire l'image :
 
 ```
+git clone git@github.com:s-lavielle/skill-distiller.git
+cd skill-distiller
 docker build -t skill-distiller .
 ```
 
@@ -171,7 +111,7 @@ docker pull ghcr.io/s-lavielle/skill-distiller:latest
 **Modèle compose — conteneur longue durée** : le service reste en vie, la
 CLI s'exécute par `exec` sans recréer de conteneur à chaque commande. Le
 projet cible est monté en `/work`, répertoire de travail du conteneur
-(donc la racine attendue par la CLI) :
+( donc la racine attendue par la CLI) :
 
 ```
 docker compose up -d
@@ -194,18 +134,77 @@ la fin :
 docker run --rm -v /chemin/vers/projet-cible:/work skill-distiller diff <sujet> --fetch
 ```
 
-Les tests de la CLI se lancent dans le conteneur :
+Le compose porte aussi le service `skill-distiller-mcp`, la prise MCP
+pour les agents : voir
+[« Interfaçage avec l'agent client »](#interfa%C3%A7age-avec-lagent-client).
+
+Les tests se lancent dans le conteneur :
 
 ```
 docker compose exec skill-distiller python3 -m unittest discover -s /opt/skill-distiller/tests
 ```
 
-### Façade MCP (pour les agents)
+## Interfaçage avec l'agent client
 
-Le produit reste un outil autonome (la CLI ci-dessus) ; la façade MCP en
-est la **prise standard** qui le rend branchable par n'importe quel
-agent compatible (Claude Code, VS Code, Codex…). Elle sert les trois
-facettes du produit par le même connecteur :
+La façade MCP est la **prise standard** qui rend skill-distiller
+branchable par n'importe quel agent compatible (Claude Code, VS Code,
+Codex…). Elle définit comment le client s'interfaçe avec l'outil — et le
+mode nominal est le **« pur MCP »** : l'agent fait tout le lot **sans
+rien stocker chez lui**.
+
+### Se connecter : deux transports
+
+- **stdio** — l'agent lance la commande lui-même ; pas de serveur, pas de
+  réseau. Côté client, on enregistre le serveur MCP — le format exact
+  dépend de l'agent (`.mcp.json`, `claude_desktop_config.json`,
+  `.vscode/mcp.json`…) :
+
+  ```json
+  {
+    "mcpServers": {
+      "skill-distiller": {
+        "command": "docker",
+        "args": ["run", "--rm", "-i",
+                 "-v", "/chemin/vers/projet-cible:/work",
+                 "ghcr.io/s-lavielle/skill-distiller:latest", "mcp"]
+      }
+    }
+  }
+  ```
+
+  L'image sert d'entrypoint la CLI : les arguments `mcp` lancent la
+  façade sur l'entrée standard (`-i` est requis : le protocole MCP passe
+  par stdin). Sans Docker, la commande est
+  `python3 <chemin>/bin/skill-distiller mcp`.
+
+- **HTTP streamable** — pour les agents qui ne peuvent rien lancer. Le
+  service `skill-distiller-mcp` du compose expose une URL joignable
+  depuis un conteneur du même réseau :
+
+  ```
+  docker compose up -d skill-distiller-mcp
+  # depuis le conteneur du projet cible :
+  #   http://skill-distiller-mcp:8080/mcp
+  ```
+
+  ```json
+  {
+    "mcpServers": {
+      "skill-distiller": {
+        "url": "http://skill-distiller-mcp:8080/mcp",
+        "headers": { "Authorization": "Bearer <jeton>" }
+      }
+    }
+  }
+  ```
+
+  Le service partage `/work` (le projet cible, même variable
+  `TARGET_PROJECT`) : ce que l'agent rend par le MCP est rangé chez
+  skill-distiller, dans le lot.
+
+### Ce que le client voit
+
+Quatre familles, par le même connecteur :
 
 - **outils de commande** : `skill_distiller_init`, `_check`, `_diff`,
   `_new`, `_sources` — mêmes sémantiques que les commandes CLI (chaque
@@ -223,35 +222,31 @@ facettes du produit par le même connecteur :
   et front-matter `name`/`description`), dernière version par défaut —
   le détenteur distribue les skills distillés, pas seulement son
   workflow. Un 05 encore au gabarit n'est pas servi ; les versions de
-  réintégration restent lisibles dans le lot ;
+  réintégration restent lisibles dans le lot.
 
-Pour `write`, l'agent ne choisit pas de chemin : il **étiquette** son
-résultat, et c'est skill-distiller qui le range au bon endroit du lot —
-`fiche`, `synthese-brute`, `reconciliation`, `synthese-reconciliee`,
-`amendements`, `skill-final`, `source:<id>/<fichier>`,
-`source-actuelle:<id>/<fichier>`, `cycle:<date>:<artefact>`. Les
-équivalences vers les fichiers (`00-fiche-sources.yaml`, `sources/<id>/`,
-`reintegrations/<date>/`…) sont l'affaire de l'outil.
+### Le flux nominal côté client
 
-Deux transports :
+1. **Charger le skill** — les ressources `skill://skill-distiller/…`
+   (SKILL.md + templates) ;
+2. **`state`** — où en est le lot (ou le catalogue de lots, sans sujet) ;
+3. **`read`** — récupérer artefacts et sources figées ;
+4. **Travailler selon le workflow** — chaque étape validée avec
+   l'utilisateur ([`SKILL.md`](SKILL.md)) ;
+5. **`write`** — rendre chaque résultat **étiqueté** : l'agent ne choisit
+   pas de chemin, il étiquette (`fiche`, `synthese-brute`, `reconciliation`,
+   `synthese-reconciliee`, `amendements`, `skill-final`,
+   `source:<id>/<fichier>`, `source-actuelle:<id>/<fichier>`,
+   `cycle:<date>:<artefact>`) — et c'est skill-distiller qui le range au
+   bon endroit du lot. Les équivalences vers les fichiers
+   (`00-fiche-sources.yaml`, `sources/<id>/`, `reintegrations/<date>/`…)
+   sont l'affaire de l'outil.
 
-```
-python3 <chemin>/bin/skill-distiller mcp                      # stdio
-python3 <chemin>/bin/skill-distiller mcp --http 0.0.0.0:8080  # URL
-```
+Rien n'est stocké côté agent : le lot est la mémoire de l'outil. Un agent
+peut disparaître en cours de lot, une autre session reprend là où il s'est
+arrêté (`state`, puis `read`). L'agent peut conserver des copies chez lui
+s'il le souhaite, mais rien n'en dépend.
 
-- **stdio** : l'agent lance la commande lui-même (l'outil est installé
-  là où l'agent tourne) — pas de serveur, pas de réseau ;
-- **HTTP streamable** : le conteneur expose une URL pour les agents qui
-  ne peuvent rien lancer. Avec le compose, le service
-  `skill-distiller-mcp` partage `/work` (le projet cible) et se joint
-  depuis un autre conteneur du réseau :
-
-  ```
-  docker compose up -d skill-distiller-mcp
-  # depuis le conteneur du projet cible :
-  #   http://skill-distiller-mcp:8080/mcp
-  ```
+### Exploitation du service
 
 Le service HTTP se pilote par l'environnement — un orchestrateur
 quelconque n'a pas à connaître la CLI :
@@ -265,27 +260,45 @@ quelconque n'a pas à connaître la CLI :
 `HEALTHCHECK`, Kubernetes ou tout superviseur. Elle reste accessible
 sans jeton (elle ne révèle que l'existence du service).
 
-**Mode nominal — « pur MCP »** : l'agent hôte n'a besoin d'aucun accès
-disque. Il charge le skill, consulte le lot (`state`, `read`), fait le
-travail selon le workflow, puis rend chaque résultat (`write`) : « voilà
-la synthèse du lot X, range-la chez toi ». Tout reste chez
-skill-distiller — un agent peut disparaître en cours de lot, une autre
-session reprend sans rien d'autre que le MCP. L'agent peut conserver des
-copies chez lui s'il le souhaite, mais rien n'en dépend.
-
-Garde-fous : sept outils fixes (jamais de commande libre), paramètres
-validés (sujet en slug, `dir` sur un seul segment, `project` limité à un
-répertoire existant), **écriture de contenu confinée au lot** (références
-validées, aucun échappement de chemin, plafond de 512 KiB par contenu),
-ressources du skill servies depuis une liste fermée. Le projet cible est
-celui monté en `/work` (ou précisé par l'outil, paramètre `project`).
-Un code de sortie non nul de la CLI est rendu en `isError` — par exemple
-`check` avec des erreurs restantes.
-
 ⚠️ Sans `SKILL_DISTILLER_MCP_TOKEN`, l'endpoint n'embarque **pas**
 d'authentification : restez sur un réseau de confiance (le réseau
 interne du compose). Une exposition publique exige le jeton ci-dessus ou
 une couche d'authentification en amont.
+
+### Garde-fous
+
+Sept outils fixes (jamais de commande libre), paramètres validés (sujet
+en slug, `dir` sur un seul segment, `project` limité à un répertoire
+existant), **écriture de contenu confinée au lot** (références validées,
+aucun échappement de chemin, plafond de 512 KiB par contenu), ressources
+du skill servies depuis une liste fermée. Le projet cible est celui monté
+en `/work` (ou précisé par l'outil, paramètre `project`). Un code de
+sortie non nul de la CLI est rendu en `isError` — par exemple `check`
+avec des erreurs restantes.
+
+## Installer le skill
+
+Le format cible est le **SKILL.md standard multi-agents** : aucune
+dépendance — ni OpenCode, ni boilersuit.
+
+1. Utiliser le skill : installer `SKILL.md` (et ses `templates/`) dans le
+   répertoire de skills de votre agent, ou le lire comme procédure et le
+   faire suivre par l'agent de votre choix. En usage MCP, le skill est
+   servi par l'outil lui-même (ressources `skill://skill-distiller/…`) :
+   aucune installation n'est nécessaire.
+2. Greffer les conventions du projet cible :
+   [`conventions/exemple-projet.md`](conventions/exemple-projet.md) —
+   langue, ton, répertoire de travail, traçabilité, structure du skill
+   final.
+
+## CLI — voie de repli
+
+Hors agent, la même logique s'exécute en CLI directe (Python 3 ≥ 3.9,
+sans dépendance) : cinq commandes de workflow (`init`, `check`, `diff`,
+`new`, `sources`), lancées depuis la racine du projet cible — en local ou
+dans le conteneur (`docker compose exec skill-distiller skill-distiller
+<commande> <sujet>`). Détail des commandes, options et tests :
+[`docs/cli.md`](docs/cli.md).
 
 ## Positionnement
 
