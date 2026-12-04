@@ -85,11 +85,11 @@ Contenu.
 class StdioClient:
     """Client MCP minimal sur tubes stdio — le vrai point d'entrée CLI."""
 
-    def __init__(self):
+    def __init__(self, cwd=None):
         self.proc = subprocess.Popen(
             [sys.executable, BIN, "mcp"],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE, text=True,
+            stderr=subprocess.PIPE, text=True, cwd=cwd,
         )
         self.next_id = 0
 
@@ -124,10 +124,12 @@ class StdioClient:
 
 class McpStdioTestCase(unittest.TestCase):
     def setUp(self):
-        self.client = StdioClient()
-        self.addCleanup(self.client.close)
         self.dir = Path(tempfile.mkdtemp(prefix="skill-distiller-mcp-"))
         self.addCleanup(shutil.rmtree, self.dir, True)
+        # cwd du serveur = projet cible des skills produits : hermétique,
+        # indépendant d'un éventuel threads/ ambiant du dépôt.
+        self.client = StdioClient(cwd=str(self.dir))
+        self.addCleanup(self.client.close)
         self.client.request("initialize", {"protocolVersion": "2026-07-28"})
         self.client.notify("notifications/initialized")
 
@@ -383,6 +385,55 @@ class McpStdioTestCase(unittest.TestCase):
         # Un fichier n'est pas un répertoire.
         response = self.client.request(
             "resources/directory/read", {"uri": SKILL_URI})
+        self.assertEqual(response["error"]["code"], -32602)
+
+    # skills produits ---------------------------------------------------
+
+    def test_skills_list_sert_les_skills_produits(self):
+        """Service : le 05 d'un lot rempli est servi comme skill — le
+        détenteur distribue ses skills, pas seulement son workflow
+        (vision « distiller, naviguer, servir », note de concept
+        2026-12-04). La dernière version est servie par défaut ; un 05
+        encore au gabarit n'est pas un skill et n'est pas servi."""
+        self.init_lot("mon-sujet")
+        self.lot_write("skill-final", FINAL)
+        self.init_lot("lot-gabarit")  # 05 pré-rempli par init : pas servi
+
+        response = self.client.request("skills/list")
+        skills = response["result"]["skills"]
+        self.assertEqual([s["uri"] for s in skills], [
+            SKILL_URI, "skill://skill-distiller/mon-sujet/SKILL.md"])
+        lot_entry = skills[1]
+        self.assertEqual(lot_entry["frontmatter"]["name"], "skill-test")
+        self.assertEqual(lot_entry["frontmatter"]["description"],
+                         "Un skill de test pour la suite MCP.")
+        resource = lot_entry["resources"][0]
+        self.assertEqual(resource["uri"],
+                         "skill://skill-distiller/mon-sujet/SKILL.md")
+        self.assertTrue(resource["digest"].startswith("sha256:"))
+
+        # skills/get et resources/read servent le même contenu.
+        response = self.client.request(
+            "skills/get", {"uri": "skill://skill-distiller/mon-sujet/SKILL.md"})
+        self.assertEqual(
+            response["result"]["skill"]["frontmatter"]["name"], "skill-test")
+        response = self.client.request(
+            "resources/read",
+            {"uri": "skill://skill-distiller/mon-sujet/SKILL.md"})
+        self.assertEqual(response["result"]["contents"][0]["text"], FINAL)
+
+        # La ressource est listée pour les clients sans extension Skills.
+        response = self.client.request("resources/list")
+        uris = {r["uri"] for r in response["result"]["resources"]}
+        self.assertIn("skill://skill-distiller/mon-sujet/SKILL.md", uris)
+
+        # Un lot au gabarit n'est servi nulle part.
+        response = self.client.request(
+            "skills/get", {"uri": "skill://skill-distiller/lot-gabarit/SKILL.md"})
+        self.assertEqual(response["error"]["code"], -32602)
+        response = self.client.request(
+            "resources/read",
+            {"uri": "skill://skill-distiller/lot-gabarit/SKILL.md"})
         self.assertEqual(response["error"]["code"], -32602)
 
 

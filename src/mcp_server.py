@@ -125,6 +125,45 @@ def skill_file_map():
     return files
 
 
+LOTS_DIR = "threads"  # racine des lots (défaut du paramètre « dir » des outils)
+
+
+def lot_skill_map():
+    """Skills produits servis : « <sujet>/SKILL.md » → 05-skill-final.md du lot.
+
+    Convention de service (note de concept 2026-12-04) : la dernière
+    version est servie par défaut, les versions de réintégration restent
+    lisibles dans le lot. Un skill n'est servi que s'il existe et n'est
+    plus son gabarit — l'ossature de `new` n'est pas un skill. Le projet
+    est le répertoire de travail du serveur (comme le défaut du paramètre
+    « project » des outils).
+    """
+    files = {}
+    root = Path.cwd() / LOTS_DIR
+    if not root.is_dir():
+        return files
+    final_rel = ARTIFACT_REFS["skill-final"]
+    for lot in sorted(root.iterdir()):
+        if not lot.is_dir() or not SUJET_RE.match(lot.name):
+            continue
+        if _artifact_filled(lot, final_rel):
+            files[f"{lot.name}/SKILL.md"] = lot / final_rel
+    return files
+
+
+def served_file_map():
+    """Fichiers servis : le skill du workflow et les skills produits.
+
+    La liste fermée du workflow prime sur un nom de lot homonyme (un sujet
+    « templates » ne masque pas les gabarits) ; les URIs des lots sont
+    générées par l'outil, jamais fournies par le client.
+    """
+    files = skill_file_map()
+    for rel, path in lot_skill_map().items():
+        files.setdefault(rel, path)
+    return files
+
+
 def file_uri(rel):
     return f"{SKILL_ROOT_URI}/{rel}"
 
@@ -140,16 +179,34 @@ def mime_of(rel):
     return MIME_TYPES.get(suffix, "text/plain")
 
 
-def skill_entry():
+def _entry(uri, md_path, files, default_name):
     """Entrée Skill (SEP-2640) : front-matter verbatim + manifeste complet."""
-    frontmatter = parse_frontmatter(SKILL_MD.read_text(encoding="utf-8"))
-    frontmatter.setdefault("name", SERVER_NAME)
+    frontmatter = parse_frontmatter(md_path.read_text(encoding="utf-8"))
+    frontmatter.setdefault("name", default_name)
     frontmatter.setdefault("description", "")
     resources = []
-    for rel, path in skill_file_map().items():
+    for rel, path in files.items():
         digest, size = digest_and_size(path)
         resources.append({"uri": file_uri(rel), "digest": digest, "size": size})
-    return {"uri": SKILL_URI, "frontmatter": frontmatter, "resources": resources}
+    return {"uri": uri, "frontmatter": frontmatter, "resources": resources}
+
+
+def skill_entry():
+    """Entrée du skill de workflow servi."""
+    return _entry(SKILL_URI, SKILL_MD, skill_file_map(), SERVER_NAME)
+
+
+def lot_skill_entries():
+    """Entrées des skills produits : le 05 de chaque lot, dernière version.
+
+    Le sujet sert de clé d'URI ; le `name` du front-matter reste l'identité
+    du skill servi (convention de service, note de concept 2026-12-04).
+    """
+    entries = []
+    for rel, path in lot_skill_map().items():
+        entries.append(_entry(file_uri(rel), path, {rel: path},
+                              rel.split("/", 1)[0]))
+    return entries
 
 
 def resolve_skill_uri(uri):
@@ -601,7 +658,8 @@ class McpProcessor:
         if method == "tools/call":
             return self._tools_call(params)
         if method == "skills/list":
-            return {"resultType": "complete", "skills": [skill_entry()],
+            return {"resultType": "complete",
+                    "skills": [skill_entry()] + lot_skill_entries(),
                     "ttlMs": TTL_MS, "cacheScope": CACHE_SCOPE}
         if method == "skills/get":
             return self._skills_get(params)
@@ -630,7 +688,9 @@ class McpProcessor:
                 "skill-distiller : création de skills par distillation de sources. "
                 "Le workflow complet (5 étapes, validations humaines) est servi comme "
                 "skill (skills/list, skill://skill-distiller/SKILL.md) ; lisez-le avant "
-                "d'agir. Les commandes sont les outils skill_distiller_init/check/"
+                "d'agir. Les skills produits par les lots sont servis de même "
+                "(skills/list, skill://skill-distiller/<sujet>/SKILL.md). Les commandes "
+                "sont les outils skill_distiller_init/check/"
                 "diff/new ; les contenus du lot se consultent avec "
                 "skill_distiller_state/read et se RENDENT avec skill_distiller_write "
                 "(références sémantiques : fiche, synthese-brute, source:<id>/…, "
@@ -650,23 +710,28 @@ class McpProcessor:
 
     def _skills_get(self, params):
         uri = params.get("uri")
-        if uri != SKILL_URI:
+        skill = skill_entry() if uri == SKILL_URI else next(
+            (entry for entry in lot_skill_entries() if entry["uri"] == uri), None)
+        if skill is None:
             raise RpcError(INVALID_PARAMS, f"aucun skill servi à {uri}")
-        return {"resultType": "complete", "skill": skill_entry(),
+        return {"resultType": "complete", "skill": skill,
                 "ttlMs": TTL_MS, "cacheScope": CACHE_SCOPE}
 
     def _resources_list(self):
-        """Ressources du skill (clients sans extension Skills : lecture simple)."""
-        entry = skill_entry()
-        by_uri = {item["uri"]: item for item in entry["resources"]}
+        """Ressources servies (clients sans extension Skills : lecture simple)."""
+        entries = [skill_entry()] + lot_skill_entries()
+        by_uri = {item["uri"]: item for entry in entries
+                  for item in entry["resources"]}
+        descriptions = {entry["uri"]: entry["frontmatter"].get("description", "")
+                        for entry in entries}
         resources = []
-        for rel in skill_file_map():
+        for rel in served_file_map():
             uri = file_uri(rel)
             item = {"uri": uri, "mimeType": mime_of(rel),
-                    "name": SERVER_NAME if rel == "SKILL.md" else rel}
-            if rel == "SKILL.md":
-                item["description"] = entry["frontmatter"].get("description", "")
-            item["size"] = by_uri[uri]["size"]
+                    "name": SERVER_NAME if rel == "SKILL.md" else rel,
+                    "size": by_uri[uri]["size"]}
+            if descriptions.get(uri):
+                item["description"] = descriptions[uri]
             resources.append(item)
         return {"resultType": "complete", "resources": resources,
                 "ttlMs": TTL_MS, "cacheScope": CACHE_SCOPE}
@@ -674,7 +739,7 @@ class McpProcessor:
     def _resources_read(self, params):
         uri = params.get("uri")
         rel = resolve_skill_uri(uri) if isinstance(uri, str) else None
-        files = skill_file_map()
+        files = served_file_map()
         if rel not in files:
             raise RpcError(INVALID_PARAMS, f"aucune ressource servie à {uri}")
         text = files[rel].read_text(encoding="utf-8", errors="replace")
@@ -684,7 +749,7 @@ class McpProcessor:
 
     def _directory_read(self, params):
         uri = params.get("uri")
-        files = skill_file_map()
+        files = served_file_map()
         rel_dir = "" if uri == SKILL_ROOT_URI else (
             resolve_skill_uri(uri) if isinstance(uri, str) else None)
         # Refusé si inconnu, ou si c'est un fichier plutôt qu'un répertoire.
