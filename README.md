@@ -204,9 +204,10 @@ facettes du produit par le même connecteur :
 - **outils de commande** : `skill_distiller_init`, `_check`, `_diff`,
   `_new` — mêmes sémantiques que les commandes CLI (chaque appel exécute
   la commande, pas de logique dupliquée) ;
-- **outils de contenu** : `skill_distiller_state` (inventaire du lot),
-  `_read` (récupérer un artefact ou une source), `_write` (**rendre un
-  résultat**) — le lot se consulte et se rend entièrement par le MCP ;
+- **outils de contenu** : `skill_distiller_state` (inventaire du lot —
+  ou du catalogue de lots, sans sujet), `_read` (récupérer un artefact ou
+  une source), `_write` (**rendre un résultat**) — le lot se consulte et
+  se rend entièrement par le MCP ;
 - **skill** : `SKILL.md` + `templates/` servis au format Agent Skills
   (extension MCP Skills, `skill://skill-distiller/…`), avec leurs
   digests SHA-256 — le workflow est distribué par l'outil lui-même,
