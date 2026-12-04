@@ -66,10 +66,11 @@ tout le lot **sans rien stocker chez lui**.
    skill-distiller qui le range au bon endroit. Rien n'est stocké côté
    agent : le lot est la mémoire de l'outil, un agent peut disparaître et
    un autre reprendre là où il s'est arrêté (`state`, puis `read`).
-2. **CLI directe** (repli) — `python3 <chemin>/bin/skill-distiller
-   <commande> <sujet>` depuis la racine du projet cible (ou Docker) ;
-   les artefacts sont alors lus et écrits en fichiers locaux
-   (`threads/<sujet>/`), selon les noms de `00-` à `05-`.
+2. **CLI directe** (repli, hors agent) — `skill-distiller <commande>
+   <sujet>` depuis la racine du projet cible, dans le conteneur Docker
+   ou en local (détail : `docs/cli.md`) ; les artefacts sont alors lus
+   et écrits en fichiers locaux (`threads/<sujet>/`), selon les noms de
+   `00-` à `05-`.
 
 Quelle que soit la voie, le lot vit chez skill-distiller : dans son
 **catalogue central** de lots (`threads/` de la racine de skill-distiller,
@@ -235,9 +236,9 @@ silencieux de la nouveauté.
 Un cycle = un répertoire `reintegrations/<horodatage>/` :
 
 1. **État des sources** (`01-etat-des-sources.md`) — comparer chaque
-   source actuelle à sa copie figée (`sources/<id>/`). La commande
-   `skill-distiller diff <sujet>` produit le rapport — identique,
-   modifié, nouveau, perdu — et les diffs. Une source que rien ne permet
+   source actuelle à sa copie figée (`sources/<id>/`). L'appel
+   `skill_distiller_diff` (commande `diff`) produit le rapport —
+   identique, modifié, nouveau, perdu — et les diffs. Une source que rien ne permet
    de résoudre automatiquement (URL ou référence descriptive) est
    d'abord rafraîchie : déposer le contenu actuel dans
    `sources-actuelles/<id>/`, puis relancer `diff`.
