@@ -147,7 +147,10 @@ La façade MCP est la **prise standard** qui rend skill-distiller
 branchable par n'importe quel agent compatible (Claude Code, VS Code,
 Codex…). Elle définit comment le client s'interfaçe avec l'outil — et le
 mode nominal est le **« pur MCP »** : l'agent fait tout le lot **sans
-rien stocker chez lui**.
+rien stocker chez lui**. L'agent n'a rien à installer non plus : les
+skills nécessaires au processus de distillation — le workflow lui-même
+(`SKILL.md` + `templates/`) comme les skills produits — sont distribués à
+l'hôte par le MCP (ressources `skill://…`, digests à l'appui).
 
 ### Se connecter : deux transports
 
@@ -224,7 +227,8 @@ Quatre familles, par le même connecteur :
 ### Le flux nominal côté client
 
 1. **Charger le skill** — les ressources `skill://skill-distiller/…`
-   (SKILL.md + templates) ;
+   (SKILL.md + templates) : le skill du workflow est distribué par le
+   MCP lui-même, il n'a pas été installé au préalable ;
 2. **`state`** — où en est le lot (ou le catalogue de lots, sans sujet) ;
 3. **`read`** — récupérer artefacts et sources figées ;
 4. **Travailler selon le workflow** — chaque étape validée avec
